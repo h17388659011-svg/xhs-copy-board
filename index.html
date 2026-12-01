@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Private Board</title>
+  <style>
+    :root {
+      --bg: #f4f7fa;
+      --card: #ffffff;
+      --text: #161823;
+      --muted: #687082;
+      --accent: #fe2c55;
+      --accent-soft: #fff0f3;
+      --cyan: #00b8c4;
+      --cyan-soft: #e6f9fb;
+      --dark: #161823;
+      --border: #e5ebf1;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      padding: 16px 14px 48px;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    /* Lock Screen */
+    #lock-screen {
+      max-width: 380px;
+      margin: 14vh auto 0;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 28px 22px;
+      box-shadow: 0 8px 28px rgba(22,24,35,0.06);
+      text-align: center;
+    }
+    #lock-screen h2 { margin: 0 0 8px; font-size: 20px; }
+    #lock-screen p { margin: 0 0 18px; font-size: 13px; color: var(--muted); }
+    #pwd-input {
+      width: 100%;
+      padding: 13px 14px;
+      border-radius: 12px;
+      border: 1.5px solid var(--border);
+      font-size: 16px;
+      outline: none;
+      margin-bottom: 12px;
+      text-align: center;
+    }
+    #pwd-input:focus { border-color: var(--dark); }
+    #unlock-btn {
+      width: 100%;
+      border: none;
+      border-radius: 12px;
+      padding: 13px;
+      background: var(--dark);
+      color: #fff;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    #lock-err { color: var(--accent); font-size: 13px; margin-top: 10px; min-height: 18px; }
+    #app { display: none; }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+      padding: 6px 4px;
+    }
+    header h1 { font-size: 20px; margin: 0; font-weight: 800; }
+    .hdr-right { display: flex; align-items: center; gap: 8px; }
+    header span { font-size: 12px; color: var(--muted); }
+    .lock-btn {
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--muted);
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+    .empty-state {
+      background: var(--card);
+      border: 1px dashed var(--border);
+      border-radius: 18px;
+      padding: 42px 20px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 14px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 16px;
+      margin-bottom: 14px;
+      box-shadow: 0 3px 12px rgba(22,24,35,0.04);
+      transition: opacity 0.2s;
+    }
+    .card.is-done { opacity: 0.52; }
+    .card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .badge {
+      background: var(--cyan-soft);
+      color: #007d87;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+    .done-btn {
+      border: 1px solid var(--border);
+      background: #fafafa;
+      color: var(--muted);
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+    .done-btn.active {
+      background: #eafaf0;
+      border-color: #b7ebc9;
+      color: #1f8f45;
+      font-weight: 600;
+    }
+    .title-box {
+      font-size: 16px;
+      font-weight: 700;
+      line-height: 1.45;
+      margin-bottom: 10px;
+      word-break: break-word;
+    }
+    .body-preview {
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.55;
+      white-space: pre-wrap;
+      max-height: 92px;
+      overflow: hidden;
+      margin-bottom: 10px;
+      background: #f7f9fc;
+      padding: 10px 12px;
+      border-radius: 12px;
+      cursor: pointer;
+    }
+    .body-preview.expanded { max-height: none; }
+    .tags-box {
+      font-size: 12.5px;
+      color: #007d87;
+      line-height: 1.5;
+      background: var(--cyan-soft);
+      padding: 8px 12px;
+      border-radius: 10px;
+      margin-bottom: 12px;
+      word-break: break-word;
+    }
+    .thumb-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      margin-bottom: 14px;
+    }
+    .thumb-wrap {
+      position: relative;
+      aspect-ratio: 3 / 4;
+      border-radius: 10px;
+      overflow: hidden;
+      background: #e9eef4;
+      border: 1px solid var(--border);
+    }
+    .thumb-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .thumb-num {
+      position: absolute;
+      left: 4px;
+      top: 4px;
+      background: rgba(22,24,35,0.68);
+      color: #fff;
+      font-size: 10px;
+      font-weight: 600;
+      padding: 2px 5px;
+      border-radius: 6px;
+    }
+    .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+    .btn-full { width: 100%; }
+    .copy-btn {
+      border: none;
+      border-radius: 12px;
+      padding: 12px 10px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+    }
+    .copy-title { background: var(--accent-soft); color: var(--accent); }
+    .copy-tags { background: var(--cyan-soft); color: #007d87; }
+    .copy-all { background: var(--dark); color: #fff; }
+    .copy-btn:active { transform: scale(0.97); }
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.88);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 1000;
+    }
+    .lightbox.open { display: flex; }
+    .lightbox img { max-width: 100%; max-height: 88vh; border-radius: 14px; }
+    .toast {
+      position: fixed;
+      bottom: 28px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: rgba(22, 24, 35, 0.92);
+      color: #fff;
+      padding: 10px 20px;
+      border-radius: 999px;
+      font-size: 14px;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.2s ease;
+      z-index: 999;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body>
+  <div id="lock-screen">
+    <h2>🔒 小红书私密复制板</h2>
+    <p>请输入专属访问密码（首次验证后本机自动记住）</p>
+    <input id="pwd-input" type="password" placeholder="输入访问密码" autocomplete="current-password" />
+    <button id="unlock-btn">解锁进入</button>
+    <div id="lock-err"></div>
+  </div>
+
+  <div id="app">
+    <header>
+      <h1>📕 小红书私密文案板</h1>
+      <div class="hdr-right">
+        <span id="count"></span>
+        <button class="lock-btn" id="relock-btn">🔒 锁定</button>
+      </div>
+    </header>
+    <div id="list"></div>
+  </div>
+
+  <div id="lightbox" class="lightbox" onclick="this.classList.remove('open')">
+    <img id="lb-img" src="" alt="预览" />
+  </div>
+  <div id="toast" class="toast">已复制 ✓</div>
+
+  <script>
+    const DONE_KEY = 'xhs_done_posts_v1';
+    const PWD_KEY = 'xhs_board_pwd_v1';
+    let cachedVault = null;
+
+    function b64ToBytes(b64) {
+      const bin = atob(b64);
+      const arr = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+      return arr;
+    }
+
+    async function decryptVault(vault, password) {
+      const enc = new TextEncoder();
+      const keyMaterial = await crypto.subtle.importKey(
+        'raw', enc.encode(password), 'PBKDF2', false, ['deriveKey']
+      );
+      const key = await crypto.subtle.deriveKey(
+        { name: 'PBKDF2', salt: b64ToBytes(vault.salt), iterations: vault.iter || 50000, hash: 'SHA-256' },
+        keyMaterial,
+        { name: 'AES-GCM', length: 256 },
+        false,
+        ['decrypt']
+      );
+      const plainBuf = await crypto.subtle.decrypt(
+        { name: 'AES-GCM', iv: b64ToBytes(vault.iv) },
+        key,
+        b64ToBytes(vault.ct)
+      );
+      return JSON.parse(new TextDecoder().decode(plainBuf));
+    }
+
+    function getDone() {
+      try { return JSON.parse(localStorage.getItem(DONE_KEY) || '{}'); } catch { return {}; }
+    }
+    function setDone(map) { localStorage.setItem(DONE_KEY, JSON.stringify(map)); }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      clearTimeout(window._t);
+      window._t = setTimeout(() => t.classList.remove('show'), 1400);
+    }
+
+    function openPreview(src) {
+      document.getElementById('lb-img').src = src;
+      document.getElementById('lightbox').classList.add('open');
+    }
+
+    async function copyText(text, label) {
+      try {
+        if (navigator.clipboard && window.isSecureContext) {
+          await navigator.clipboard.writeText(text);
+        } else {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.focus();
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+        }
+        showToast(`已复制${label} ✓`);
+      } catch {
+        showToast('复制失败，请长按手动复制');
+      }
+    }
+
+    function renderPosts(posts) {
+      const done = getDone();
+      document.getElementById('count').textContent = `共 ${posts.length} 篇`;
+      const list = document.getElementById('list');
+      list.innerHTML = '';
+
+      if (!posts.length) {
+        list.innerHTML = '<div class="empty-state">当前暂无待发文案 ✨<br/>生成新笔记并同步后会显示在这里</div>';
+        return;
+      }
+
+      posts.forEach(p => {
+        const isDone = !!done[p.id];
+        const card = document.createElement('div');
+        card.className = 'card' + (isDone ? ' is-done' : '');
+
+        let thumbsHtml = '';
+        if (Array.isArray(p.images) && p.images.length) {
+          thumbsHtml = '<div class="thumb-grid">' + p.images.map((src, i) => `
+            <div class="thumb-wrap" onclick="openPreview('${src}')">
+              <img src="${src}" loading="lazy" alt="图${i+1}" />
+              <span class="thumb-num">${i === 0 ? '封面' : '图' + (i+1)}</span>
+            </div>
+          `).join('') + '</div>';
+        }
+
+        const hasTags = !!(p.hashtags && p.hashtags.trim());
+        const fullCaption = hasTags ? `${p.body}\n\n${p.hashtags}` : p.body;
+
+        card.innerHTML = `
+          <div class="card-top">
+            <span class="badge">${p.tag}</span>
+            <button class="done-btn ${isDone ? 'active' : ''}">${isDone ? '已发布 ✓' : '标记已发'}</button>
+          </div>
+          <div class="title-box"></div>
+          <div class="body-preview" title="点击展开全文"></div>
+          ${hasTags ? '<div class="tags-box"></div>' : ''}
+          ${thumbsHtml}
+          ${hasTags ? `
+            <div class="btn-row">
+              <button class="copy-btn copy-title">📋 复制标题</button>
+              <button class="copy-btn copy-tags">🏷️ 复制标签</button>
+            </div>
+            <button class="copy-btn copy-all btn-full">📝 一键复制正文 + 标签</button>
+          ` : `
+            <div class="btn-row">
+              <button class="copy-btn copy-title">📋 复制标题</button>
+              <button class="copy-btn copy-all">📝 复制正文</button>
+            </div>
+          `}
+        `;
+        card.querySelector('.title-box').textContent = p.title;
+        const preview = card.querySelector('.body-preview');
+        preview.textContent = p.body;
+        preview.onclick = () => preview.classList.toggle('expanded');
+        if (hasTags) card.querySelector('.tags-box').textContent = p.hashtags;
+
+        card.querySelector('.copy-title').onclick = () => copyText(p.title, '标题');
+        const tagsBtn = card.querySelector('.copy-tags');
+        if (tagsBtn) tagsBtn.onclick = () => copyText(p.hashtags || '', '标签');
+        card.querySelector('.copy-all').onclick = () => copyText(fullCaption, hasTags ? '正文+标签' : '正文');
+        card.querySelector('.done-btn').onclick = () => {
+          const map = getDone();
+          map[p.id] = !map[p.id];
+          setDone(map);
+          renderPosts(posts);
+        };
+        list.appendChild(card);
+      });
+    }
+
+    async function tryUnlock(pwd, silent = false) {
+      const errEl = document.getElementById('lock-err');
+      const btn = document.getElementById('unlock-btn');
+      errEl.textContent = '';
+      if (!silent) {
+        btn.disabled = true;
+        btn.textContent = '正在解密...';
+      }
+      try {
+        if (!cachedVault) {
+          const res = await fetch('vault.json?t=' + Date.now());
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          cachedVault = await res.json();
+        }
+        const posts = await decryptVault(cachedVault, pwd);
+        localStorage.setItem(PWD_KEY, pwd);
+        document.getElementById('lock-screen').style.display = 'none';
+        document.getElementById('app').style.display = 'block';
+        renderPosts(posts);
+      } catch (e) {
+        if (!silent) {
+          errEl.textContent = (e && e.message && e.message.startsWith('HTTP'))
+            ? ('加载失败（' + e.message + '），请稍后刷新重试')
+            : '密码不对，请重新输入';
+        }
+        localStorage.removeItem(PWD_KEY);
+      } finally {
+        if (!silent) {
+          btn.disabled = false;
+          btn.textContent = '解锁进入';
+        }
+      }
+    }
+
+    document.getElementById('unlock-btn').onclick = () => {
+      const pwd = document.getElementById('pwd-input').value.trim();
+      if (pwd) tryUnlock(pwd, false);
+    };
+    document.getElementById('pwd-input').addEventListener('keydown', e => {
+      if (e.key === 'Enter') document.getElementById('unlock-btn').click();
+    });
+    document.getElementById('relock-btn').onclick = () => {
+      localStorage.removeItem(PWD_KEY);
+      location.reload();
+    };
+
+    const saved = localStorage.getItem(PWD_KEY);
+    if (saved) tryUnlock(saved, true);
+  </script>
+</body>
+</html>
