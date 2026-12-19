@@ -310,13 +310,23 @@
       document.getElementById('lightbox').classList.add('open');
     }
 
-    async function copyText(text, label) {
+    const IS_ANDROID = /Android/i.test(navigator.userAgent || '');
+
+    function formatForCopy(text, preserveBlankLines) {
+      if (!preserveBlankLines || !IS_ANDROID) return text;
+      return String(text || '')
+        .replace(/\r\n/g, '\n')
+        .replace(/\n{2,}/g, (m) => '\n' + '\u2800\n'.repeat(m.length - 1));
+    }
+
+    async function copyText(text, label, preserveBlankLines = false) {
+      const payload = formatForCopy(text, preserveBlankLines);
       try {
         if (navigator.clipboard && window.isSecureContext) {
-          await navigator.clipboard.writeText(text);
+          await navigator.clipboard.writeText(payload);
         } else {
           const ta = document.createElement('textarea');
-          ta.value = text;
+          ta.value = payload;
           ta.style.position = 'fixed';
           ta.style.opacity = '0';
           document.body.appendChild(ta);
@@ -391,7 +401,7 @@
         card.querySelector('.copy-title').onclick = () => copyText(p.title, '标题');
         const tagsBtn = card.querySelector('.copy-tags');
         if (tagsBtn) tagsBtn.onclick = () => copyText(p.hashtags || '', '标签');
-        card.querySelector('.copy-all').onclick = () => copyText(fullCaption, hasTags ? '正文+标签' : '正文');
+        card.querySelector('.copy-all').onclick = () => copyText(fullCaption, hasTags ? '正文+标签' : '正文', true);
         card.querySelector('.done-btn').onclick = () => {
           const map = getDone();
           map[p.id] = !map[p.id];
