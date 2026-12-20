@@ -160,6 +160,24 @@
       margin-bottom: 12px;
       word-break: break-word;
     }
+    .comment-box {
+      font-size: 12.5px;
+      color: #9a5200;
+      line-height: 1.55;
+      background: #fff7e8;
+      border: 1px solid #ffe4b5;
+      padding: 9px 12px;
+      border-radius: 10px;
+      margin-bottom: 12px;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .comment-label {
+      font-weight: 700;
+      margin-bottom: 3px;
+      font-size: 12px;
+      color: #c26a00;
+    }
     .thumb-grid {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
@@ -203,6 +221,7 @@
     .copy-title { background: var(--accent-soft); color: var(--accent); }
     .copy-tags { background: var(--cyan-soft); color: #007d87; }
     .copy-all { background: var(--dark); color: #fff; }
+    .copy-comment { background: #fff3dc; color: #b85d00; margin-top: 8px; }
     .copy-btn:active { transform: scale(0.97); }
     .lightbox {
       position: fixed;
@@ -368,6 +387,7 @@
         }
 
         const hasTags = !!(p.hashtags && p.hashtags.trim());
+        const hasComment = !!(p.comment && p.comment.trim());
         const fullCaption = hasTags ? `${p.body}\n\n${p.hashtags}` : p.body;
 
         card.innerHTML = `
@@ -378,6 +398,7 @@
           <div class="title-box"></div>
           <div class="body-preview" title="点击展开全文"></div>
           ${hasTags ? '<div class="tags-box"></div>' : ''}
+          ${hasComment ? '<div class="comment-box"><div class="comment-label">💬 置顶评论（独立复制）</div><div class="comment-text"></div></div>' : ''}
           ${thumbsHtml}
           ${hasTags ? `
             <div class="btn-row">
@@ -391,17 +412,21 @@
               <button class="copy-btn copy-all">📝 复制正文</button>
             </div>
           `}
+          ${hasComment ? '<button class="copy-btn copy-comment btn-full">💬 一键复制置顶评论</button>' : ''}
         `;
         card.querySelector('.title-box').textContent = p.title;
         const preview = card.querySelector('.body-preview');
         preview.textContent = p.body;
         preview.onclick = () => preview.classList.toggle('expanded');
         if (hasTags) card.querySelector('.tags-box').textContent = p.hashtags;
+        if (hasComment) card.querySelector('.comment-text').textContent = p.comment;
 
         card.querySelector('.copy-title').onclick = () => copyText(p.title, '标题');
         const tagsBtn = card.querySelector('.copy-tags');
         if (tagsBtn) tagsBtn.onclick = () => copyText(p.hashtags || '', '标签');
         card.querySelector('.copy-all').onclick = () => copyText(fullCaption, hasTags ? '正文+标签' : '正文', true);
+        const commentBtn = card.querySelector('.copy-comment');
+        if (commentBtn) commentBtn.onclick = () => copyText(p.comment || '', '置顶评论');
         card.querySelector('.done-btn').onclick = () => {
           const map = getDone();
           map[p.id] = !map[p.id];
