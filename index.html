@@ -16,6 +16,10 @@
       --cyan-soft: #e6f9fb;
       --dark: #161823;
       --border: #e5ebf1;
+      --ios-bg: #eef4ff;
+      --ios-fg: #1d5bd6;
+      --and-bg: #eafaf0;
+      --and-fg: #198744;
     }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     body {
@@ -84,59 +88,105 @@
       position: sticky;
       top: 0;
       z-index: 50;
-      background: rgba(244, 247, 250, 0.94);
+      background: rgba(244, 247, 250, 0.96);
       backdrop-filter: blur(8px);
       -webkit-backdrop-filter: blur(8px);
       padding: 8px 0 10px;
       margin-bottom: 8px;
+      border-bottom: 1px solid rgba(229, 235, 241, 0.7);
     }
     .search-row {
       display: flex;
-      gap: 8px;
+      gap: 6px;
       margin-bottom: 8px;
     }
     #search-input {
       flex: 1;
-      padding: 9px 12px;
-      border-radius: 11px;
+      min-width: 0;
+      padding: 8px 11px;
+      border-radius: 10px;
       border: 1px solid var(--border);
       background: #fff;
-      font-size: 14px;
+      font-size: 13.5px;
       outline: none;
     }
     #search-input:focus { border-color: var(--dark); }
-    .sort-btn {
+    .mini-btn {
       border: 1px solid var(--border);
       background: #fff;
       color: var(--text);
-      font-size: 12.5px;
+      font-size: 12px;
       font-weight: 600;
-      padding: 0 12px;
-      border-radius: 11px;
+      padding: 0 10px;
+      border-radius: 10px;
       cursor: pointer;
       white-space: nowrap;
     }
-    .filter-row {
+    .series-panel {
       display: flex;
+      flex-wrap: wrap;
       gap: 6px;
-      overflow-x: auto;
     }
-    .filter-pill {
+    .series-panel.collapsed {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+    }
+    .series-panel.collapsed::-webkit-scrollbar { display: none; }
+    .series-tab {
       border: 1px solid var(--border);
       background: #fff;
-      color: var(--muted);
-      font-size: 12.5px;
+      color: var(--text);
+      font-size: 12px;
       font-weight: 600;
-      padding: 5px 12px;
-      border-radius: 999px;
+      padding: 6px 10px;
+      border-radius: 10px;
       cursor: pointer;
       white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
     }
-    .filter-pill.active {
+    .series-tab .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .series-tab.plat-ios .dot { background: var(--ios-fg); }
+    .series-tab.plat-and .dot { background: var(--and-fg); }
+    .series-tab .cnt {
+      font-size: 11px;
+      color: var(--muted);
+      font-weight: 500;
+    }
+    .series-tab.active {
       background: var(--dark);
       border-color: var(--dark);
       color: #fff;
     }
+    .series-tab.active .cnt { color: rgba(255,255,255,0.78); }
+    .series-tab.active.plat-ios .dot { background: #6ea8ff; }
+    .series-tab.active.plat-and .dot { background: #5ce08a; }
+    .active-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin: 6px 2px 10px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .plat-tag {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      margin-left: 6px;
+    }
+    .plat-tag.ios { background: var(--ios-bg); color: var(--ios-fg); }
+    .plat-tag.and { background: var(--and-bg); color: var(--and-fg); }
     .empty-state {
       background: var(--card);
       border: 1px dashed var(--border);
@@ -349,15 +399,13 @@
     </header>
     <div class="toolbar">
       <div class="search-row">
-        <input id="search-input" type="search" placeholder="搜篇号 / 产品名 / 标题..." />
-        <button class="sort-btn" id="sort-btn">↓ 最新优先</button>
+        <input id="search-input" type="search" placeholder="搜篇号 / 系列 / 标题..." />
+        <button class="mini-btn" id="collapse-btn">收起分栏</button>
+        <button class="mini-btn" id="sort-btn">↓ 最新</button>
       </div>
-      <div class="filter-row">
-        <button class="filter-pill active" data-filter="all">全部</button>
-        <button class="filter-pill" data-filter="todo">未发布</button>
-        <button class="filter-pill" data-filter="done">已发布</button>
-      </div>
+      <div class="series-panel" id="series-panel"></div>
     </div>
+    <div class="active-bar" id="active-bar"></div>
     <div id="list"></div>
     <div id="load-more-sentinel"></div>
   </div>
@@ -371,6 +419,7 @@
     const DONE_KEY = 'xhs_done_posts_v1';
     const PWD_KEY = 'xhs_board_pwd_v1';
     const SORT_KEY = 'xhs_board_sort_v1';
+    const GROUP_KEY = 'xhs_board_group_v1';
     const PAGE_SIZE = 20;
 
     let manifest = null;
@@ -378,14 +427,14 @@
     let allPosts = [];
     let filteredPosts = [];
     let renderedCount = 0;
-    let currentFilter = 'all';
+    let currentGroup = localStorage.getItem(GROUP_KEY) || 'ALL';
     let searchQuery = '';
     let newestFirst = localStorage.getItem(SORT_KEY) !== 'asc';
+    let panelCollapsed = false;
 
-    // chunkIdx -> Map<`${postId}_${imgIdx}`, blobUrl>
     const chunkCache = new Map();
     const chunkLoading = new Map();
-    const pendingImgSlots = new Map(); // chunkIdx -> Array<{postId, imgIdx, imgEl}>
+    const pendingImgSlots = new Map();
 
     let cardObserver = null;
     let sentinelObserver = null;
@@ -520,15 +569,50 @@
       }
     }
 
-    function updateCounts() {
-      const done = getDone();
-      const total = allPosts.length;
-      const doneCount = allPosts.reduce((acc, p) => acc + (done[p.id] ? 1 : 0), 0);
-      const todoCount = total - doneCount;
-      document.getElementById('count').textContent = `未发 ${todoCount} / 共 ${total} 篇`;
-      document.querySelector('[data-filter="all"]').textContent = `全部 (${total})`;
-      document.querySelector('[data-filter="todo"]').textContent = `未发布 (${todoCount})`;
-      document.querySelector('[data-filter="done"]').textContent = `已发布 (${doneCount})`;
+    function buildSeriesTabs() {
+      const panel = document.getElementById('series-panel');
+      panel.innerHTML = '';
+
+      // 统计每个系列（最新出现的排前面，方便批量发新系列）
+      const groupsMap = new Map();
+      const ordered = allPosts.slice().reverse();
+      for (const p of ordered) {
+        const g = p.group || `${p.series || '未分类'}（${p.platform || '苹果'}）`;
+        if (!groupsMap.has(g)) {
+          groupsMap.set(g, { name: g, platform: p.platform || '苹果', count: 0 });
+        }
+        groupsMap.get(g).count++;
+      }
+
+      // 如果上次记住的分组已不存在，则回到 ALL
+      if (currentGroup !== 'ALL' && !groupsMap.has(currentGroup)) {
+        currentGroup = 'ALL';
+        localStorage.setItem(GROUP_KEY, 'ALL');
+      }
+
+      const makeBtn = (key, label, count, platClass) => {
+        const btn = document.createElement('button');
+        btn.className = 'series-tab' + (platClass ? ' ' + platClass : '') + (currentGroup === key ? ' active' : '');
+        btn.innerHTML = `${platClass ? '<span class="dot"></span>' : ''}<span class="lbl"></span><span class="cnt">${count}</span>`;
+        btn.querySelector('.lbl').textContent = label;
+        btn.onclick = () => {
+          currentGroup = key;
+          localStorage.setItem(GROUP_KEY, key);
+          panel.querySelectorAll('.series-tab').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          rebuildList();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        };
+        return btn;
+      };
+
+      panel.appendChild(makeBtn('ALL', '全部系列', allPosts.length, ''));
+      for (const info of groupsMap.values()) {
+        const platClass = info.platform === '安卓' ? 'plat-and' : 'plat-ios';
+        panel.appendChild(makeBtn(info.name, info.name, info.count, platClass));
+      }
+
+      document.getElementById('count').textContent = `${groupsMap.size} 个系列 · 共 ${allPosts.length} 篇`;
     }
 
     function createCard(p, done) {
@@ -626,10 +710,6 @@
         card.classList.toggle('is-done', next);
         doneBtn.classList.toggle('active', next);
         doneBtn.textContent = next ? '已发布 ✓' : '标记已发';
-        updateCounts();
-        if ((currentFilter === 'todo' && next) || (currentFilter === 'done' && !next)) {
-          card.remove();
-        }
       };
 
       return card;
@@ -639,7 +719,7 @@
       const list = document.getElementById('list');
       const sentinel = document.getElementById('load-more-sentinel');
       if (renderedCount >= filteredPosts.length) {
-        sentinel.textContent = filteredPosts.length ? `已显示全部 ${filteredPosts.length} 篇` : '';
+        sentinel.textContent = filteredPosts.length ? `已显示本栏全部 ${filteredPosts.length} 篇` : '';
         return;
       }
       const done = getDone();
@@ -652,18 +732,16 @@
       renderedCount = end;
       sentinel.textContent = renderedCount < filteredPosts.length
         ? `已显示 ${renderedCount} / ${filteredPosts.length} 篇，下滑自动加载...`
-        : `已显示全部 ${filteredPosts.length} 篇`;
+        : `已显示本栏全部 ${filteredPosts.length} 篇`;
     }
 
     function rebuildList() {
-      const done = getDone();
       const q = searchQuery.trim().toLowerCase();
       let arr = allPosts.filter((p) => {
-        const isDone = !!done[p.id];
-        if (currentFilter === 'todo' && isDone) return false;
-        if (currentFilter === 'done' && !isDone) return false;
+        const g = p.group || `${p.series || '未分类'}（${p.platform || '苹果'}）`;
+        if (currentGroup !== 'ALL' && g !== currentGroup) return false;
         if (q) {
-          const hay = `${p.tag || ''} ${p.title || ''} ${p.body || ''} ${p.hashtags || ''}`.toLowerCase();
+          const hay = `${p.tag || ''} ${g} ${p.title || ''} ${p.body || ''} ${p.hashtags || ''}`.toLowerCase();
           if (!hay.includes(q)) return false;
         }
         return true;
@@ -684,12 +762,20 @@
         }
       }, { rootMargin: '450px 0px' });
 
+      const activeBar = document.getElementById('active-bar');
+      if (currentGroup === 'ALL') {
+        activeBar.innerHTML = `<span>全部系列</span><span style="font-size:12px;color:var(--muted);font-weight:500;">共 ${filteredPosts.length} 篇</span>`;
+      } else {
+        const isAnd = currentGroup.includes('（安卓）');
+        activeBar.innerHTML = `<span><span id="ab-title"></span><span class="plat-tag ${isAnd ? 'and' : 'ios'}">${isAnd ? '安卓' : '苹果'}</span></span><span style="font-size:12px;color:var(--muted);font-weight:500;">${filteredPosts.length} 篇</span>`;
+        activeBar.querySelector('#ab-title').textContent = currentGroup.replace(/（(?:安卓|苹果)）$/, '');
+      }
+
       const list = document.getElementById('list');
       list.innerHTML = '';
-      updateCounts();
 
       if (!filteredPosts.length) {
-        list.innerHTML = '<div class="empty-state">没有匹配的文案 ✨</div>';
+        list.innerHTML = '<div class="empty-state">当前分栏暂无匹配文案 ✨</div>';
         document.getElementById('load-more-sentinel').textContent = '';
         return;
       }
@@ -729,8 +815,9 @@
         localStorage.setItem(PWD_KEY, pwd);
         document.getElementById('lock-screen').style.display = 'none';
         document.getElementById('app').style.display = 'block';
-        document.getElementById('sort-btn').textContent = newestFirst ? '↓ 最新优先' : '↑ 正序排列';
+        document.getElementById('sort-btn').textContent = newestFirst ? '↓ 最新' : '↑ 正序';
         setupSentinel();
+        buildSeriesTabs();
         rebuildList();
       } catch (e) {
         if (!silent) {
@@ -761,17 +848,14 @@
     document.getElementById('sort-btn').onclick = (e) => {
       newestFirst = !newestFirst;
       localStorage.setItem(SORT_KEY, newestFirst ? 'desc' : 'asc');
-      e.target.textContent = newestFirst ? '↓ 最新优先' : '↑ 正序排列';
+      e.target.textContent = newestFirst ? '↓ 最新' : '↑ 正序';
       rebuildList();
     };
-    document.querySelectorAll('.filter-pill').forEach((btn) => {
-      btn.onclick = () => {
-        document.querySelectorAll('.filter-pill').forEach((b) => b.classList.remove('active'));
-        btn.classList.add('active');
-        currentFilter = btn.dataset.filter;
-        rebuildList();
-      };
-    });
+    document.getElementById('collapse-btn').onclick = (e) => {
+      panelCollapsed = !panelCollapsed;
+      document.getElementById('series-panel').classList.toggle('collapsed', panelCollapsed);
+      e.target.textContent = panelCollapsed ? '展开分栏' : '收起分栏';
+    };
     let searchTimer = null;
     document.getElementById('search-input').addEventListener('input', (e) => {
       clearTimeout(searchTimer);
