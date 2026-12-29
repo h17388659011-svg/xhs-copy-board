@@ -20,12 +20,11 @@
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     body {
       margin: 0;
-      padding: 16px 14px 48px;
+      padding: 14px 14px 56px;
       font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
       background: var(--bg);
       color: var(--text);
     }
-    /* Lock Screen */
     #lock-screen {
       max-width: 380px;
       margin: 14vh auto 0;
@@ -66,10 +65,10 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      margin-bottom: 16px;
-      padding: 6px 4px;
+      margin-bottom: 10px;
+      padding: 4px 2px;
     }
-    header h1 { font-size: 20px; margin: 0; font-weight: 800; }
+    header h1 { font-size: 19px; margin: 0; font-weight: 800; }
     .hdr-right { display: flex; align-items: center; gap: 8px; }
     header span { font-size: 12px; color: var(--muted); }
     .lock-btn {
@@ -80,6 +79,63 @@
       padding: 4px 10px;
       border-radius: 999px;
       cursor: pointer;
+    }
+    .toolbar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: rgba(244, 247, 250, 0.94);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      padding: 8px 0 10px;
+      margin-bottom: 8px;
+    }
+    .search-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    #search-input {
+      flex: 1;
+      padding: 9px 12px;
+      border-radius: 11px;
+      border: 1px solid var(--border);
+      background: #fff;
+      font-size: 14px;
+      outline: none;
+    }
+    #search-input:focus { border-color: var(--dark); }
+    .sort-btn {
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 0 12px;
+      border-radius: 11px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .filter-row {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+    }
+    .filter-pill {
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--muted);
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 5px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .filter-pill.active {
+      background: var(--dark);
+      border-color: var(--dark);
+      color: #fff;
     }
     .empty-state {
       background: var(--card);
@@ -97,13 +153,16 @@
       padding: 16px;
       margin-bottom: 14px;
       box-shadow: 0 3px 12px rgba(22,24,35,0.04);
-      transition: opacity 0.2s;
+      transition: opacity 0.18s;
+      content-visibility: auto;
+      contain-intrinsic-size: 380px;
     }
     .card.is-done { opacity: 0.52; }
     .card-top {
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 8px;
       margin-bottom: 12px;
     }
     .badge {
@@ -113,6 +172,7 @@
       font-weight: 700;
       padding: 4px 10px;
       border-radius: 999px;
+      line-height: 1.3;
     }
     .done-btn {
       border: 1px solid var(--border);
@@ -122,6 +182,7 @@
       padding: 4px 10px;
       border-radius: 999px;
       cursor: pointer;
+      flex-shrink: 0;
     }
     .done-btn.active {
       background: #eafaf0;
@@ -189,10 +250,19 @@
       aspect-ratio: 3 / 4;
       border-radius: 10px;
       overflow: hidden;
-      background: #e9eef4;
+      background: linear-gradient(135deg, #eef2f7 0%, #e4eaf2 100%);
       border: 1px solid var(--border);
+      cursor: pointer;
     }
-    .thumb-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .thumb-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+    }
+    .thumb-wrap img.loaded { opacity: 1; }
     .thumb-num {
       position: absolute;
       left: 4px;
@@ -223,6 +293,12 @@
     .copy-all { background: var(--dark); color: #fff; }
     .copy-comment { background: #fff3dc; color: #b85d00; margin-top: 8px; }
     .copy-btn:active { transform: scale(0.97); }
+    #load-more-sentinel {
+      text-align: center;
+      padding: 16px 0 8px;
+      font-size: 13px;
+      color: var(--muted);
+    }
     .lightbox {
       position: fixed;
       inset: 0;
@@ -271,7 +347,19 @@
         <button class="lock-btn" id="relock-btn">🔒 锁定</button>
       </div>
     </header>
+    <div class="toolbar">
+      <div class="search-row">
+        <input id="search-input" type="search" placeholder="搜篇号 / 产品名 / 标题..." />
+        <button class="sort-btn" id="sort-btn">↓ 最新优先</button>
+      </div>
+      <div class="filter-row">
+        <button class="filter-pill active" data-filter="all">全部</button>
+        <button class="filter-pill" data-filter="todo">未发布</button>
+        <button class="filter-pill" data-filter="done">已发布</button>
+      </div>
+    </div>
     <div id="list"></div>
+    <div id="load-more-sentinel"></div>
   </div>
 
   <div id="lightbox" class="lightbox" onclick="this.classList.remove('open')">
@@ -282,7 +370,25 @@
   <script>
     const DONE_KEY = 'xhs_done_posts_v1';
     const PWD_KEY = 'xhs_board_pwd_v1';
-    let cachedVault = null;
+    const SORT_KEY = 'xhs_board_sort_v1';
+    const PAGE_SIZE = 20;
+
+    let manifest = null;
+    let cryptoKey = null;
+    let allPosts = [];
+    let filteredPosts = [];
+    let renderedCount = 0;
+    let currentFilter = 'all';
+    let searchQuery = '';
+    let newestFirst = localStorage.getItem(SORT_KEY) !== 'asc';
+
+    // chunkIdx -> Map<`${postId}_${imgIdx}`, blobUrl>
+    const chunkCache = new Map();
+    const chunkLoading = new Map();
+    const pendingImgSlots = new Map(); // chunkIdx -> Array<{postId, imgIdx, imgEl}>
+
+    let cardObserver = null;
+    let sentinelObserver = null;
 
     function b64ToBytes(b64) {
       const bin = atob(b64);
@@ -291,24 +397,77 @@
       return arr;
     }
 
-    async function decryptVault(vault, password) {
+    async function deriveKey(password, saltB64, iter) {
       const enc = new TextEncoder();
       const keyMaterial = await crypto.subtle.importKey(
         'raw', enc.encode(password), 'PBKDF2', false, ['deriveKey']
       );
-      const key = await crypto.subtle.deriveKey(
-        { name: 'PBKDF2', salt: b64ToBytes(vault.salt), iterations: vault.iter || 50000, hash: 'SHA-256' },
+      return crypto.subtle.deriveKey(
+        { name: 'PBKDF2', salt: b64ToBytes(saltB64), iterations: iter || 50000, hash: 'SHA-256' },
         keyMaterial,
         { name: 'AES-GCM', length: 256 },
         false,
         ['decrypt']
       );
-      const plainBuf = await crypto.subtle.decrypt(
-        { name: 'AES-GCM', iv: b64ToBytes(vault.iv) },
-        key,
-        b64ToBytes(vault.ct)
-      );
-      return JSON.parse(new TextDecoder().decode(plainBuf));
+    }
+
+    async function decryptBinary(arrayBuf, key) {
+      const bytes = new Uint8Array(arrayBuf);
+      const iv = bytes.subarray(0, 12);
+      const ct = bytes.subarray(12);
+      return crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, ct);
+    }
+
+    async function loadChunk(chunkIdx) {
+      if (chunkCache.has(chunkIdx)) return chunkCache.get(chunkIdx);
+      if (chunkLoading.has(chunkIdx)) return chunkLoading.get(chunkIdx);
+
+      const url = manifest.chunks[chunkIdx];
+      if (!url) return new Map();
+
+      const promise = (async () => {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const plainBuf = await decryptBinary(await res.arrayBuffer(), cryptoKey);
+        const view = new DataView(plainBuf);
+        const headerLen = view.getUint32(0, false);
+        const headerText = new TextDecoder().decode(new Uint8Array(plainBuf, 4, headerLen));
+        const meta = JSON.parse(headerText);
+
+        const map = new Map();
+        let offset = 4 + headerLen;
+        for (const item of meta) {
+          const slice = plainBuf.slice(offset, offset + item.len);
+          offset += item.len;
+          const blob = new Blob([slice], { type: 'image/jpeg' });
+          map.set(`${item.p}_${item.i}`, URL.createObjectURL(blob));
+        }
+        chunkCache.set(chunkIdx, map);
+        chunkLoading.delete(chunkIdx);
+        return map;
+      })().catch((err) => {
+        chunkLoading.delete(chunkIdx);
+        console.warn('Chunk load failed:', chunkIdx, err);
+        return new Map();
+      });
+
+      chunkLoading.set(chunkIdx, promise);
+      return promise;
+    }
+
+    async function hydrateChunk(chunkIdx) {
+      const map = await loadChunk(chunkIdx);
+      const slots = pendingImgSlots.get(chunkIdx);
+      if (!slots || !slots.length) return;
+      for (const s of slots) {
+        const url = map.get(`${s.postId}_${s.imgIdx}`);
+        if (url && s.imgEl && !s.imgEl.dataset.hydrated) {
+          s.imgEl.src = url;
+          s.imgEl.dataset.hydrated = '1';
+          s.imgEl.classList.add('loaded');
+        }
+      }
+      pendingImgSlots.delete(chunkIdx);
     }
 
     function getDone() {
@@ -325,6 +484,7 @@
     }
 
     function openPreview(src) {
+      if (!src) return;
       document.getElementById('lb-img').src = src;
       document.getElementById('lightbox').classList.add('open');
     }
@@ -360,81 +520,189 @@
       }
     }
 
-    function renderPosts(posts) {
+    function updateCounts() {
       const done = getDone();
-      document.getElementById('count').textContent = `共 ${posts.length} 篇`;
-      const list = document.getElementById('list');
-      list.innerHTML = '';
+      const total = allPosts.length;
+      const doneCount = allPosts.reduce((acc, p) => acc + (done[p.id] ? 1 : 0), 0);
+      const todoCount = total - doneCount;
+      document.getElementById('count').textContent = `未发 ${todoCount} / 共 ${total} 篇`;
+      document.querySelector('[data-filter="all"]').textContent = `全部 (${total})`;
+      document.querySelector('[data-filter="todo"]').textContent = `未发布 (${todoCount})`;
+      document.querySelector('[data-filter="done"]').textContent = `已发布 (${doneCount})`;
+    }
 
-      if (!posts.length) {
-        list.innerHTML = '<div class="empty-state">当前暂无待发文案 ✨<br/>生成新笔记并同步后会显示在这里</div>';
-        return;
+    function createCard(p, done) {
+      const isDone = !!done[p.id];
+      const card = document.createElement('div');
+      card.className = 'card' + (isDone ? ' is-done' : '');
+      card.dataset.chunk = String(p.chunk);
+
+      const hasTags = !!(p.hashtags && p.hashtags.trim());
+      const hasComment = !!(p.comment && p.comment.trim());
+      const fullCaption = hasTags ? `${p.body}\n\n${p.hashtags}` : p.body;
+      const imgCount = p.imgCount || 0;
+
+      let thumbsHtml = '';
+      if (imgCount > 0) {
+        let items = '';
+        for (let i = 0; i < imgCount; i++) {
+          items += `
+            <div class="thumb-wrap" data-img-idx="${i}">
+              <img alt="图${i + 1}" decoding="async" />
+              <span class="thumb-num">${i === 0 ? '封面' : '图' + (i + 1)}</span>
+            </div>`;
+        }
+        thumbsHtml = `<div class="thumb-grid">${items}</div>`;
       }
 
-      posts.forEach(p => {
-        const isDone = !!done[p.id];
-        const card = document.createElement('div');
-        card.className = 'card' + (isDone ? ' is-done' : '');
-
-        let thumbsHtml = '';
-        if (Array.isArray(p.images) && p.images.length) {
-          thumbsHtml = '<div class="thumb-grid">' + p.images.map((src, i) => `
-            <div class="thumb-wrap" onclick="openPreview('${src}')">
-              <img src="${src}" loading="lazy" alt="图${i+1}" />
-              <span class="thumb-num">${i === 0 ? '封面' : '图' + (i+1)}</span>
-            </div>
-          `).join('') + '</div>';
-        }
-
-        const hasTags = !!(p.hashtags && p.hashtags.trim());
-        const hasComment = !!(p.comment && p.comment.trim());
-        const fullCaption = hasTags ? `${p.body}\n\n${p.hashtags}` : p.body;
-
-        card.innerHTML = `
-          <div class="card-top">
-            <span class="badge">${p.tag}</span>
-            <button class="done-btn ${isDone ? 'active' : ''}">${isDone ? '已发布 ✓' : '标记已发'}</button>
+      card.innerHTML = `
+        <div class="card-top">
+          <span class="badge"></span>
+          <button class="done-btn ${isDone ? 'active' : ''}">${isDone ? '已发布 ✓' : '标记已发'}</button>
+        </div>
+        <div class="title-box"></div>
+        <div class="body-preview" title="点击展开全文"></div>
+        ${hasTags ? '<div class="tags-box"></div>' : ''}
+        ${hasComment ? '<div class="comment-box"><div class="comment-label">💬 置顶评论（独立复制）</div><div class="comment-text"></div></div>' : ''}
+        ${thumbsHtml}
+        ${hasTags ? `
+          <div class="btn-row">
+            <button class="copy-btn copy-title">📋 复制标题</button>
+            <button class="copy-btn copy-tags">🏷️ 复制标签</button>
           </div>
-          <div class="title-box"></div>
-          <div class="body-preview" title="点击展开全文"></div>
-          ${hasTags ? '<div class="tags-box"></div>' : ''}
-          ${hasComment ? '<div class="comment-box"><div class="comment-label">💬 置顶评论（独立复制）</div><div class="comment-text"></div></div>' : ''}
-          ${thumbsHtml}
-          ${hasTags ? `
-            <div class="btn-row">
-              <button class="copy-btn copy-title">📋 复制标题</button>
-              <button class="copy-btn copy-tags">🏷️ 复制标签</button>
-            </div>
-            <button class="copy-btn copy-all btn-full">📝 一键复制正文 + 标签</button>
-          ` : `
-            <div class="btn-row">
-              <button class="copy-btn copy-title">📋 复制标题</button>
-              <button class="copy-btn copy-all">📝 复制正文</button>
-            </div>
-          `}
-          ${hasComment ? '<button class="copy-btn copy-comment btn-full">💬 一键复制置顶评论</button>' : ''}
-        `;
-        card.querySelector('.title-box').textContent = p.title;
-        const preview = card.querySelector('.body-preview');
-        preview.textContent = p.body;
-        preview.onclick = () => preview.classList.toggle('expanded');
-        if (hasTags) card.querySelector('.tags-box').textContent = p.hashtags;
-        if (hasComment) card.querySelector('.comment-text').textContent = p.comment;
+          <button class="copy-btn copy-all btn-full">📝 一键复制正文 + 标签</button>
+        ` : `
+          <div class="btn-row">
+            <button class="copy-btn copy-title">📋 复制标题</button>
+            <button class="copy-btn copy-all">📝 复制正文</button>
+          </div>
+        `}
+        ${hasComment ? '<button class="copy-btn copy-comment btn-full">💬 一键复制置顶评论</button>' : ''}
+      `;
 
-        card.querySelector('.copy-title').onclick = () => copyText(p.title, '标题');
-        const tagsBtn = card.querySelector('.copy-tags');
-        if (tagsBtn) tagsBtn.onclick = () => copyText(p.hashtags || '', '标签');
-        card.querySelector('.copy-all').onclick = () => copyText(fullCaption, hasTags ? '正文+标签' : '正文', true);
-        const commentBtn = card.querySelector('.copy-comment');
-        if (commentBtn) commentBtn.onclick = () => copyText(p.comment || '', '置顶评论');
-        card.querySelector('.done-btn').onclick = () => {
-          const map = getDone();
-          map[p.id] = !map[p.id];
-          setDone(map);
-          renderPosts(posts);
-        };
-        list.appendChild(card);
+      card.querySelector('.badge').textContent = p.tag || '';
+      card.querySelector('.title-box').textContent = p.title || '';
+      const preview = card.querySelector('.body-preview');
+      preview.textContent = p.body || '';
+      preview.onclick = () => preview.classList.toggle('expanded');
+      if (hasTags) card.querySelector('.tags-box').textContent = p.hashtags;
+      if (hasComment) card.querySelector('.comment-text').textContent = p.comment;
+
+      if (imgCount > 0) {
+        const cached = chunkCache.get(p.chunk);
+        const wraps = card.querySelectorAll('.thumb-wrap');
+        wraps.forEach((w, idx) => {
+          const imgEl = w.querySelector('img');
+          w.onclick = () => {
+            if (imgEl.dataset.hydrated) openPreview(imgEl.src);
+          };
+          if (cached && cached.has(`${p.id}_${idx}`)) {
+            imgEl.src = cached.get(`${p.id}_${idx}`);
+            imgEl.dataset.hydrated = '1';
+            imgEl.classList.add('loaded');
+          } else {
+            if (!pendingImgSlots.has(p.chunk)) pendingImgSlots.set(p.chunk, []);
+            pendingImgSlots.get(p.chunk).push({ postId: p.id, imgIdx: idx, imgEl });
+          }
+        });
+        if (!cached && cardObserver) {
+          cardObserver.observe(card);
+        }
+      }
+
+      card.querySelector('.copy-title').onclick = () => copyText(p.title, '标题');
+      const tagsBtn = card.querySelector('.copy-tags');
+      if (tagsBtn) tagsBtn.onclick = () => copyText(p.hashtags || '', '标签');
+      card.querySelector('.copy-all').onclick = () => copyText(fullCaption, hasTags ? '正文+标签' : '正文', true);
+      const commentBtn = card.querySelector('.copy-comment');
+      if (commentBtn) commentBtn.onclick = () => copyText(p.comment || '', '置顶评论');
+
+      const doneBtn = card.querySelector('.done-btn');
+      doneBtn.onclick = () => {
+        const map = getDone();
+        const next = !map[p.id];
+        map[p.id] = next;
+        setDone(map);
+        card.classList.toggle('is-done', next);
+        doneBtn.classList.toggle('active', next);
+        doneBtn.textContent = next ? '已发布 ✓' : '标记已发';
+        updateCounts();
+        if ((currentFilter === 'todo' && next) || (currentFilter === 'done' && !next)) {
+          card.remove();
+        }
+      };
+
+      return card;
+    }
+
+    function appendNextBatch() {
+      const list = document.getElementById('list');
+      const sentinel = document.getElementById('load-more-sentinel');
+      if (renderedCount >= filteredPosts.length) {
+        sentinel.textContent = filteredPosts.length ? `已显示全部 ${filteredPosts.length} 篇` : '';
+        return;
+      }
+      const done = getDone();
+      const frag = document.createDocumentFragment();
+      const end = Math.min(renderedCount + PAGE_SIZE, filteredPosts.length);
+      for (let i = renderedCount; i < end; i++) {
+        frag.appendChild(createCard(filteredPosts[i], done));
+      }
+      list.appendChild(frag);
+      renderedCount = end;
+      sentinel.textContent = renderedCount < filteredPosts.length
+        ? `已显示 ${renderedCount} / ${filteredPosts.length} 篇，下滑自动加载...`
+        : `已显示全部 ${filteredPosts.length} 篇`;
+    }
+
+    function rebuildList() {
+      const done = getDone();
+      const q = searchQuery.trim().toLowerCase();
+      let arr = allPosts.filter((p) => {
+        const isDone = !!done[p.id];
+        if (currentFilter === 'todo' && isDone) return false;
+        if (currentFilter === 'done' && !isDone) return false;
+        if (q) {
+          const hay = `${p.tag || ''} ${p.title || ''} ${p.body || ''} ${p.hashtags || ''}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
       });
+      if (newestFirst) arr = arr.slice().reverse();
+      filteredPosts = arr;
+      renderedCount = 0;
+      pendingImgSlots.clear();
+
+      if (cardObserver) cardObserver.disconnect();
+      cardObserver = new IntersectionObserver((entries) => {
+        for (const e of entries) {
+          if (e.isIntersecting) {
+            const cIdx = Number(e.target.dataset.chunk);
+            cardObserver.unobserve(e.target);
+            hydrateChunk(cIdx);
+          }
+        }
+      }, { rootMargin: '450px 0px' });
+
+      const list = document.getElementById('list');
+      list.innerHTML = '';
+      updateCounts();
+
+      if (!filteredPosts.length) {
+        list.innerHTML = '<div class="empty-state">没有匹配的文案 ✨</div>';
+        document.getElementById('load-more-sentinel').textContent = '';
+        return;
+      }
+      appendNextBatch();
+    }
+
+    function setupSentinel() {
+      if (sentinelObserver) sentinelObserver.disconnect();
+      const sentinel = document.getElementById('load-more-sentinel');
+      sentinelObserver = new IntersectionObserver((entries) => {
+        if (entries[0].isIntersecting) appendNextBatch();
+      }, { rootMargin: '300px 0px' });
+      sentinelObserver.observe(sentinel);
     }
 
     async function tryUnlock(pwd, silent = false) {
@@ -443,19 +711,27 @@
       errEl.textContent = '';
       if (!silent) {
         btn.disabled = true;
-        btn.textContent = '正在解密...';
+        btn.textContent = '正在极速解锁...';
       }
       try {
-        if (!cachedVault) {
-          const res = await fetch('vault.json?t=' + Date.now());
+        if (!manifest) {
+          const res = await fetch('manifest.json?t=' + Date.now());
           if (!res.ok) throw new Error('HTTP ' + res.status);
-          cachedVault = await res.json();
+          manifest = await res.json();
         }
-        const posts = await decryptVault(cachedVault, pwd);
+        const key = await deriveKey(pwd, manifest.salt, manifest.iter);
+        const textRes = await fetch(manifest.textFile);
+        if (!textRes.ok) throw new Error('HTTP ' + textRes.status);
+        const plainBuf = await decryptBinary(await textRes.arrayBuffer(), key);
+        allPosts = JSON.parse(new TextDecoder().decode(plainBuf));
+        cryptoKey = key;
+
         localStorage.setItem(PWD_KEY, pwd);
         document.getElementById('lock-screen').style.display = 'none';
         document.getElementById('app').style.display = 'block';
-        renderPosts(posts);
+        document.getElementById('sort-btn').textContent = newestFirst ? '↓ 最新优先' : '↑ 正序排列';
+        setupSentinel();
+        rebuildList();
       } catch (e) {
         if (!silent) {
           errEl.textContent = (e && e.message && e.message.startsWith('HTTP'))
@@ -475,13 +751,35 @@
       const pwd = document.getElementById('pwd-input').value.trim();
       if (pwd) tryUnlock(pwd, false);
     };
-    document.getElementById('pwd-input').addEventListener('keydown', e => {
+    document.getElementById('pwd-input').addEventListener('keydown', (e) => {
       if (e.key === 'Enter') document.getElementById('unlock-btn').click();
     });
     document.getElementById('relock-btn').onclick = () => {
       localStorage.removeItem(PWD_KEY);
       location.reload();
     };
+    document.getElementById('sort-btn').onclick = (e) => {
+      newestFirst = !newestFirst;
+      localStorage.setItem(SORT_KEY, newestFirst ? 'desc' : 'asc');
+      e.target.textContent = newestFirst ? '↓ 最新优先' : '↑ 正序排列';
+      rebuildList();
+    };
+    document.querySelectorAll('.filter-pill').forEach((btn) => {
+      btn.onclick = () => {
+        document.querySelectorAll('.filter-pill').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentFilter = btn.dataset.filter;
+        rebuildList();
+      };
+    });
+    let searchTimer = null;
+    document.getElementById('search-input').addEventListener('input', (e) => {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(() => {
+        searchQuery = e.target.value || '';
+        rebuildList();
+      }, 150);
+    });
 
     const saved = localStorage.getItem(PWD_KEY);
     if (saved) tryUnlock(saved, true);
