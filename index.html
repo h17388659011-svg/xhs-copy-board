@@ -126,14 +126,11 @@
       display: flex;
       flex-wrap: wrap;
       gap: 6px;
+      margin-top: 8px;
     }
     .series-panel.collapsed {
-      flex-wrap: nowrap;
-      overflow-x: auto;
-      -webkit-overflow-scrolling: touch;
-      scrollbar-width: none;
+      display: none;
     }
-    .series-panel.collapsed::-webkit-scrollbar { display: none; }
     .series-tab {
       border: 1px solid var(--border);
       background: #fff;
@@ -400,10 +397,10 @@
     <div class="toolbar">
       <div class="search-row">
         <input id="search-input" type="search" placeholder="搜篇号 / 系列 / 标题..." />
-        <button class="mini-btn" id="collapse-btn">收起分栏</button>
+        <button class="mini-btn" id="collapse-btn">📂 切换系列 ▾</button>
         <button class="mini-btn" id="sort-btn">↓ 最新</button>
       </div>
-      <div class="series-panel" id="series-panel"></div>
+      <div class="series-panel collapsed" id="series-panel"></div>
     </div>
     <div class="active-bar" id="active-bar"></div>
     <div id="list"></div>
@@ -430,7 +427,7 @@
     let currentGroup = localStorage.getItem(GROUP_KEY) || 'ALL';
     let searchQuery = '';
     let newestFirst = localStorage.getItem(SORT_KEY) !== 'asc';
-    let panelCollapsed = false;
+    let panelCollapsed = true;
 
     const chunkCache = new Map();
     const chunkLoading = new Map();
@@ -600,6 +597,9 @@
           localStorage.setItem(GROUP_KEY, key);
           panel.querySelectorAll('.series-tab').forEach((b) => b.classList.remove('active'));
           btn.classList.add('active');
+          panelCollapsed = true;
+          panel.classList.add('collapsed');
+          document.getElementById('collapse-btn').textContent = '📂 切换系列 ▾';
           rebuildList();
           window.scrollTo({ top: 0, behavior: 'smooth' });
         };
@@ -854,7 +854,7 @@
     document.getElementById('collapse-btn').onclick = (e) => {
       panelCollapsed = !panelCollapsed;
       document.getElementById('series-panel').classList.toggle('collapsed', panelCollapsed);
-      e.target.textContent = panelCollapsed ? '展开分栏' : '收起分栏';
+      e.target.textContent = panelCollapsed ? '📂 切换系列 ▾' : '📂 收起系列 ▴';
     };
     let searchTimer = null;
     document.getElementById('search-input').addEventListener('input', (e) => {
